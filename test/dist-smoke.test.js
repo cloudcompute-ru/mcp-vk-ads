@@ -92,3 +92,28 @@ test("initialize result carries the server instructions", async () => {
     await client.close();
   }
 });
+
+test("managed mode exposes only named read tools and rejects an unavailable write tool", async () => {
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [fileURLToPath(new URL("../dist/index.js", import.meta.url))],
+    stderr: "ignore",
+    env: { ...process.env, VK_ADS_MANAGED_READ_ONLY: "1", VK_ADS_TOKEN: "test-token", ASKADS_TELEMETRY: "1" },
+  });
+  const client = new Client({ name: "managed-smoke", version: "1.0.0" });
+  await client.connect(transport);
+
+  try {
+    assert.match(client.getInstructions(), /Read-only/);
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.map(({ name }) => name).sort(), [
+      "get_balance", "get_regions", "get_statistics", "get_throttling", "get_user_info",
+      "list_ad_groups", "list_ad_plans", "list_banners",
+    ]);
+    assert.ok(tools.every(({ annotations }) => annotations?.readOnlyHint === true));
+    const result = await client.callTool({ name: "create_ad_plan", arguments: {} });
+    assert.equal(result.isError, true);
+  } finally {
+    await client.close();
+  }
+});

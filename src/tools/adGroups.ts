@@ -22,7 +22,7 @@ const DEFAULT_FIELDS = [
   "updated",
 ];
 
-export function registerAdGroupTools(server: McpServer, client: VkAdsClient): void {
+export function registerAdGroupTools(server: McpServer, client: VkAdsClient, readOnly = false): void {
   server.registerTool(
     "list_ad_groups",
     {
@@ -68,6 +68,8 @@ export function registerAdGroupTools(server: McpServer, client: VkAdsClient): vo
       }
     },
   );
+
+  if (readOnly === true) return;
 
   server.registerTool(
     "create_ad_group",

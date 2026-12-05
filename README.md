@@ -232,3 +232,14 @@ claude mcp list
 ## Поддержка
 
 Нашли ошибку или не хватает сценария? [Создайте issue](https://github.com/askads/mcp-vk-ads/issues) или напишите в [Telegram](http://t.me/gistrec).
+
+### Managed read-only mode
+
+For a hosted integration, run the built stdio entry point with
+`VK_ADS_MANAGED_READ_ONLY=1` and inject a short-lived `VK_ADS_TOKEN` from the
+host's secret store. Start a separate process with the correct token for each
+account; the host is responsible for access checks and token renewal. This mode
+requires the injected token, uses the fixed VK Ads API origin, disables
+telemetry and does not expose chat login, arbitrary API requests, or write tools.
+It does not narrow the provider-side scope of the bearer token. Do not paste it
+into chat or commit it.
