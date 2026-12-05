@@ -44,15 +44,13 @@ export function registerAccountTools(server: McpServer, client: VkAdsClient): vo
       title: "Баланс аккаунта",
       annotations: READ_ONLY,
       description:
-        "Возвращает текущий баланс аккаунта VK Рекламы: доступные средства и валюту. " +
-        "Вызывает user.json с полем `account`, в котором лежит кошелёк " +
-        "(account.balance, account.currency). Показывает баланс того аккаунта, на который " +
+        "Возвращает исходные финансовые данные аккаунта VK Рекламы; валюту берите только из ответа API, не предполагайте RUB. Отсутствующий баланс/валюта неизвестны, а не равны нулю. " +
+        "Запрашивает user.json с полями `account` и `currency`. Показывает данные того аккаунта, на который " +
         "указывает токен (параметров нет). " +
         "Важно: точное имя поля с балансом в v3/user.json на новой платформе ads.vk.com " +
-        "не подтверждено на живом кабинете (домен закрыт JS); схема следует объектной " +
+        "не подтверждено на живом кабинете; схема следует объектной " +
         "модели myTarget/VK Ads (v2/v3). Инструмент отдаёт СЫРОЙ ответ VK без изменений, " +
-        "поэтому вызывающая сторона может аккуратно прочитать account.balance независимо от " +
-        "точной формы ответа — проверить на первом живом аккаунте с доступом read_payments.",
+        "поэтому структуру кошелька, права и соответствие доступному балансу нужно проверить при отдельно разрешённой сверке с кабинетом.",
       // Balance comes from the account the token belongs to — no inputs.
       inputSchema: {},
     },
@@ -61,7 +59,7 @@ export function registerAccountTools(server: McpServer, client: VkAdsClient): vo
         // `account` carries the wallet (balance + currency); `currency` is requested at
         // the top level too since VK may surface the code there rather than under account.
         // Return the RAW response (no normalization): balance is a Decimal in the account
-        // CURRENCY (major units / rubles — NO micro-units, unlike Yandex Direct) and may
+        // CURRENCY (no conversion or RUB default) and may
         // arrive as a string ("1234.56") or number. The askads loader reads
         // account.balance defensively.
         const result = await client.get("v3/user.json", {

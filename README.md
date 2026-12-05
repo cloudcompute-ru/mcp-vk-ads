@@ -243,3 +243,7 @@ requires the injected token, uses the fixed VK Ads API origin, disables
 telemetry and does not expose chat login, arbitrary API requests, or write tools.
 It does not narrow the provider-side scope of the bearer token. Do not paste it
 into chat or commit it.
+
+### Reporting contract review
+
+The fork records reporting changes, synthetic-fixture coverage and outstanding cabinet checks in [docs/API-CONTRACT.md](docs/API-CONTRACT.md). This is not a live verification or a production rollout approval.

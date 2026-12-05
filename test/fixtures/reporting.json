@@ -1,0 +1,22 @@
+{
+  "v2Daily": {
+    "items": [
+      {"id": 101, "rows": [{"date": "2026-11-01", "base": {"shows": 12, "clicks": 0, "spent": "3.20", "cpa": null}}, {"date": "2026-11-03", "base": {"shows": 5, "spent": "1.10"}}], "total": {"base": {"shows": 17, "spent": "4.30"}}}
+    ],
+    "total": {"base": {"shows": 17, "spent": "4.30"}}
+  },
+  "v3Aggregate": {
+    "count": 8, "offset": 2, "limit": 1,
+    "items": [{"id": 101, "total": {"base": {"shows": 17, "clicks": 0, "spent": "4.30", "cpa": null}}}],
+    "total": {"base": {"shows": 17, "spent": "4.30"}}
+  },
+  "v2Lifetime": {"items": [{"id": 101, "total": {"base": {"spent": "10.50"}}}], "total": {"base": {"spent": "10.50"}}},
+  "wallet": {"id": 7, "account": {"balance": "12.30"}, "currency": "EUR"},
+  "walletMissing": {"id": 7, "account": {}},
+  "walletZero": {"id": 7, "account": {"balance": "0.00"}, "currency": "RUB"},
+  "bannerGroup": {"count": 1, "items": [{"id": 101, "ad_group_id": 42}]},
+  "bannerLegacy": {"count": 1, "items": [{"id": 101, "campaign_id": 42}]},
+  "bannerWrongGroup": {"count": 1, "items": [{"id": 101, "ad_group_id": 99}]},
+  "empty": {"count": 0, "items": []},
+  "denied": {"error": {"code": "ERR_ACCESS_DENIED", "message": "No permission"}}
+}

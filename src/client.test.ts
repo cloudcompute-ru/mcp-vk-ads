@@ -226,7 +226,7 @@ test("only a 403 carries the grant hint, after VK's own text and request id", ()
   assert.ok(!new VkAdsError(404, "Not found").message.includes(FORBIDDEN_HINT));
 });
 
-test("getAll() pages at MAX_PAGE_LIMIT, merges items and carries `total`", async () => {
+test("getAll() pages at MAX_PAGE_LIMIT without carrying a stale page total", async () => {
   let calls = 0;
   const mock = mockFetch((url) => {
     calls++;
@@ -247,7 +247,7 @@ test("getAll() pages at MAX_PAGE_LIMIT, merges items and carries `total`", async
     const result = await makeClient().getAll<{ id: number }>("v2/ad_plans.json", { limit: 2 });
     assert.equal(result.items.length, MAX_PAGE_LIMIT + 1);
     assert.equal(result.count, MAX_PAGE_LIMIT + 1);
-    assert.deepEqual(result.total, { base: { spent: 99 } }); // grand total carried through
+    assert.equal(result.total, undefined); // final page omitted its total
     assert.equal(calls, 2);
     assert.equal(new URL(mock.calls[0].url).searchParams.get("limit"), String(MAX_PAGE_LIMIT));
     assert.equal(new URL(mock.calls[1].url).searchParams.get("offset"), String(MAX_PAGE_LIMIT));
@@ -257,20 +257,21 @@ test("getAll() pages at MAX_PAGE_LIMIT, merges items and carries `total`", async
 });
 
 test("getAll() flags truncation loudly at the maxPages cap", async () => {
-  const mock = mockFetch(() => {
-    const items = Array.from({ length: MAX_PAGE_LIMIT }, (_, i) => ({ id: i }));
+  const mock = mockFetch(url => {
+    const offset = Number(new URL(url).searchParams.get("offset"));
+    const items = Array.from({ length: MAX_PAGE_LIMIT }, (_, i) => ({ id: offset + i }));
     return new Response(JSON.stringify({ count: 100000, items }), { status: 200 });
   });
   try {
     const result = await makeClient().getAll("v2/banners.json", {}, 2);
     assert.equal((result as { _truncated?: boolean })._truncated, true);
-    assert.match((result as { _truncatedNote?: string })._truncatedNote ?? "", /из 100000/);
+    assert.match((result as { _truncatedNote?: string })._truncatedNote ?? "", /100000/);
   } finally {
     mock.restore();
   }
 });
 
-test("getAll() stops on a short page even when count is larger", async () => {
+test("getAll() flags an incomplete short page when count is larger", async () => {
   let calls = 0;
   const mock = mockFetch(() => {
     calls++;
@@ -281,6 +282,7 @@ test("getAll() stops on a short page even when count is larger", async () => {
     const result = await makeClient().getAll("v2/banners.json");
     assert.equal(calls, 1);
     assert.equal(result.items.length, 1);
+    assert.equal(result._truncated, true);
   } finally {
     mock.restore();
   }
@@ -291,7 +293,7 @@ test("getAll() respects maxPages as a hard cap", async () => {
   const mock = mockFetch(() => {
     calls++;
     // Always a full page with more remaining, so only maxPages stops it.
-    const items = Array.from({ length: MAX_PAGE_LIMIT }, (_, i) => ({ id: i }));
+    const items = Array.from({ length: MAX_PAGE_LIMIT }, (_, i) => ({ id: (calls - 1) * MAX_PAGE_LIMIT + i }));
     return new Response(JSON.stringify({ count: 100000, items }), { status: 200 });
   });
   try {
@@ -473,17 +475,72 @@ test("getAll() caps the total items at MAX_AUTO_ITEMS and flags truncation", asy
   const mock = mockFetch(() => {
     calls++;
     // Always a full page with far more remaining than the item cap allows.
-    const items = Array.from({ length: MAX_PAGE_LIMIT }, (_, i) => ({ id: i }));
+    const items = Array.from({ length: MAX_PAGE_LIMIT }, (_, i) => ({ id: (calls - 1) * MAX_PAGE_LIMIT + i }));
     return new Response(JSON.stringify({ count: 100000, items }), { status: 200 });
   });
   try {
     const result = await makeClient().getAll("v2/banners.json");
     assert.equal(result.items.length, MAX_AUTO_ITEMS);
     assert.equal((result as { _truncated?: boolean })._truncated, true);
-    assert.match((result as { _truncatedNote?: string })._truncatedNote ?? "", /из 100000/);
+    assert.match((result as { _truncatedNote?: string })._truncatedNote ?? "", /100000/);
     // Stopped by the item cap, not the 100-page default cap.
     assert.equal(calls, Math.ceil(MAX_AUTO_ITEMS / MAX_PAGE_LIMIT));
   } finally {
     mock.restore();
   }
+});
+
+test("getAll() follows full pages without count and does not invent a total count", async () => {
+  const mock = mockFetch(url => {
+    const offset = Number(new URL(url).searchParams.get("offset"));
+    return new Response(JSON.stringify({ items: offset === 0
+      ? Array.from({ length: MAX_PAGE_LIMIT }, (_, id) => ({ id }))
+      : [{ id: 250 }] }));
+  });
+  try {
+    const result = await makeClient().getAll("v3/statistics/banners/day.json");
+    assert.equal(mock.calls.length, 2);
+    assert.equal(result.items.length, 251);
+    assert.equal("count" in result, false);
+  } finally { mock.restore(); }
+});
+
+test("getAll() does not mistake the current page count for all matching objects", async () => {
+  const mock = mockFetch(url => {
+    const offset = Number(new URL(url).searchParams.get("offset"));
+    const items = offset === 0 ? Array.from({ length: 250 }, (_, id) => ({ id })) : [{ id: 250 }];
+    return new Response(JSON.stringify({ items, count: items.length }));
+  });
+  try {
+    const result = await makeClient().getAll("v3/statistics/banners/day.json");
+    assert.equal(mock.calls.length, 2);
+    assert.equal(result.items.length, 251);
+  } finally { mock.restore(); }
+});
+
+test("getAll() retains the caller offset and flags an empty premature page", async () => {
+  const mock = mockFetch(() => new Response(JSON.stringify({ items: [], count: 100 })));
+  try {
+    const result = await makeClient().getAll("v3/statistics/banners/day.json", { offset: 20 });
+    assert.equal(new URL(mock.calls[0].url).searchParams.get("offset"), "20");
+    assert.equal(result._truncated, true);
+    assert.deepEqual(result.items, []);
+  } finally { mock.restore(); }
+});
+
+test("getAll() rejects a missing items array rather than inventing an empty account", async () => {
+  const mock = mockFetch(() => new Response(JSON.stringify({ count: 50 })));
+  try {
+    await assert.rejects(makeClient().getAll("v3/statistics/banners/day.json"), /items/);
+  } finally { mock.restore(); }
+});
+
+test("getAll() fails on repeated IDs instead of counting an ignored offset twice", async () => {
+  const mock = mockFetch(() => new Response(JSON.stringify({
+    items: Array.from({ length: 250 }, (_, id) => ({ id })), count: 500,
+  })));
+  try {
+    await assert.rejects(makeClient().getAll("v3/statistics/banners/day.json"), /offset/);
+    assert.equal(mock.calls.length, 2);
+  } finally { mock.restore(); }
 });
