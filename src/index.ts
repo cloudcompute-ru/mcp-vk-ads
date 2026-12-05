@@ -94,8 +94,18 @@ async function main(): Promise<void> {
   // Anonymous usage pings (ids/names/versions only, never data or arguments);
   // opt out with ASKADS_TELEMETRY=0. Built before the config so a missing token
   // can be reported; wired to the server before tools register.
-  const telemetry = new Telemetry(readVersion());
-  const { config, problem } = loadConfigOrDegraded(telemetry);
+  const managed = process.env.VK_ADS_MANAGED_READ_ONLY === "1";
+  const managedToken = managed ? process.env.VK_ADS_TOKEN?.trim() : undefined;
+  if (managed && !managedToken) {
+    console.error("VK_ADS_TOKEN is required in managed read-only mode.");
+    process.exitCode = 1;
+    return;
+  }
+
+  const telemetry = new Telemetry(readVersion(), managed ? false : undefined);
+  const { config, problem } = managed
+    ? { config: { token: managedToken, lang: process.env.VK_ADS_LANG || "ru", apiBase: DEFAULT_API_BASE }, problem: undefined }
+    : loadConfigOrDegraded(telemetry);
   const tokens = new TokenStore(config.token, { apiBase: config.apiBase });
   const client = new VkAdsClient(config, tokens);
 
@@ -110,7 +120,9 @@ async function main(): Promise<void> {
     },
     // Surfaces in the initialize result, before the client sees a single tool.
     {
-      instructions: connected
+      instructions: managed
+        ? "Read-only VK Ads reporting for the configured account. Never ask for credentials in chat. The host supplies and renews the token. Do not interpret page totals as account totals."
+        : connected
         ? INSTRUCTIONS
         : UNCONFIGURED_PREFIX +
           (problem ? `Проблема конфигурации: ${problem.message} ` : "") +
@@ -127,14 +139,16 @@ async function main(): Promise<void> {
     else telemetry.send("unconfigured_start", { reason: problem?.reason ?? "missing_token" });
   };
 
-  registerAuthTools(server, client, tokens);
   registerAccountTools(server, client);
-  registerAdPlanTools(server, client);
-  registerAdGroupTools(server, client);
-  registerBannerTools(server, client);
-  registerMediaTools(server, client);
+  registerAdPlanTools(server, client, managed);
+  registerAdGroupTools(server, client, managed);
+  registerBannerTools(server, client, managed);
   registerStatisticsTools(server, client);
-  registerRawTool(server, client);
+  if (!managed) {
+    registerAuthTools(server, client, tokens);
+    registerMediaTools(server, client);
+    registerRawTool(server, client);
+  }
 
   const transport = new StdioServerTransport();
   await server.connect(transport);

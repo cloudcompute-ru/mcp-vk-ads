@@ -19,7 +19,7 @@ const DEFAULT_FIELDS = [
   "updated",
 ];
 
-export function registerAdPlanTools(server: McpServer, client: VkAdsClient): void {
+export function registerAdPlanTools(server: McpServer, client: VkAdsClient, readOnly = false): void {
   server.registerTool(
     "list_ad_plans",
     {
@@ -60,6 +60,8 @@ export function registerAdPlanTools(server: McpServer, client: VkAdsClient): voi
       }
     },
   );
+
+  if (readOnly === true) return;
 
   server.registerTool(
     "create_ad_plan",

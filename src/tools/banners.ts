@@ -20,7 +20,7 @@ const DEFAULT_FIELDS = [
   "updated",
 ];
 
-export function registerBannerTools(server: McpServer, client: VkAdsClient): void {
+export function registerBannerTools(server: McpServer, client: VkAdsClient, readOnly = false): void {
   server.registerTool(
     "list_banners",
     {
@@ -63,6 +63,8 @@ export function registerBannerTools(server: McpServer, client: VkAdsClient): voi
       }
     },
   );
+
+  if (readOnly === true) return;
 
   server.registerTool(
     "create_banner",
