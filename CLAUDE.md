@@ -48,8 +48,8 @@ More detail in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Tool list: [docs/TOOL
 
 ## Conventions (do not break)
 
-- **Money is in account currency (rubles) as the API returns it** — VK Ads has no
-  micro-units, so there is nothing to convert; pass and return amounts as-is.
+- **Money is in the account currency as the API returns it** — VK Ads has no
+  micro-units, so there is nothing to convert; pass and return amounts as-is. Never assume RUB or fill missing amounts with zero. See docs/API-CONTRACT.md for unverified wallet details.
 - **Status changes loop per object via `setStatusForIds`,** not a batch call — VK Ads
   mutates one object per `POST v2/{entity}/{id}.json`. Any per-id failure surfaces the
   whole result as `isError`.

@@ -27,10 +27,11 @@ export function registerBannerTools(server: McpServer, client: VkAdsClient, read
       title: "Список объявлений (banners)",
       annotations: READ_ONLY,
       description:
-        "Возвращает список banner (объект объявления/креатива в VK Рекламе) с необязательной фильтрацией по id, родительской группе объявлений и статусу. moderation_status (pending/allowed/banned) и delivery объясняют, почему объявление показывается или не показывается.",
+        "Возвращает список banner (объект объявления/креатива в VK Рекламе) с необязательной фильтрацией по id, родительской группе объявлений и статусу. moderation_status (pending/allowed/banned) и delivery объясняют, почему объявление показывается или не показывается. " +
+        "adGroupIds — ID групп, не кампаний ad_plans. При таком фильтре ad_group_id запрашивается и проверяется в каждой строке; если API не подтвердил родителя или проигнорировал фильтр, возвращается ошибка без расширения выборки. Поддержка фильтра требует сверки с новым кабинетом.",
       inputSchema: {
-        ids: z.array(z.number().int()).optional().describe("Фильтр по id объявлений."),
-        adGroupIds: z.array(z.number().int()).optional().describe("Фильтр по id родительских групп объявлений."),
+        ids: z.array(z.number().int().positive().safe()).min(1).max(200).optional().describe("Фильтр по id объявлений."),
+        adGroupIds: z.array(z.number().int().positive().safe()).min(1).max(200).optional().describe("Фильтр по id родительских групп объявлений, не ad_plans."),
         statuses: z
           .array(z.enum(["active", "blocked", "deleted"]))
           .optional()
@@ -46,8 +47,10 @@ export function registerBannerTools(server: McpServer, client: VkAdsClient, read
     },
     async ({ ids, adGroupIds, statuses, fields, limit, offset, autoPaginate }) => {
       try {
+        const selectedFields = fields?.length ? [...fields] : [...DEFAULT_FIELDS];
+        if (adGroupIds?.length && !selectedFields.includes("ad_group_id")) selectedFields.push("ad_group_id");
         const query = compact({
-          fields: (fields?.length ? fields : DEFAULT_FIELDS).join(","),
+          fields: selectedFields.join(","),
           _id__in: csv(ids),
           _ad_group_id__in: csv(adGroupIds),
           _status__in: csv(statuses),
@@ -57,6 +60,12 @@ export function registerBannerTools(server: McpServer, client: VkAdsClient, read
         const result = autoPaginate
           ? await client.getAll("v2/banners.json", query)
           : await client.get("v2/banners.json", query);
+        if (adGroupIds?.length) {
+          const items = (result as { items?: { ad_group_id?: number }[] } | null)?.items;
+          if (!Array.isArray(items) || items.some(item => !item || !adGroupIds.includes(item.ad_group_id as number))) {
+            return fail("API не подтвердил фильтр adGroupIds через ad_group_id. Не используйте этот ответ как статистику группы и не снимайте фильтр; нужна сверка контракта кабинета.");
+          }
+        }
         return ok(result);
       } catch (e) {
         return fail(e);

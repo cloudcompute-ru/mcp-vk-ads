@@ -15,8 +15,9 @@ export function registerStatisticsTools(server: McpServer, client: VkAdsClient):
       description:
         "Возвращает статистику по кампаниям (ad_plans), группам объявлений (ad_groups) или объявлениям (banners). По умолчанию группировка `summary` — одна сводная строка (`items[].total`) на объект: с dateFrom/dateTo — за этот период, без дат — за всё время. " +
         "`day` нужна ТОЛЬКО для динамики и вопросов про тренд: добавляет к каждому объекту `rows` по дням, даты обязательны. Недель и месяцев API не отдаёт — их собирают из `day`. " +
-        "Ранжирование на стороне сервера (sortBy, например base.spent, и order) и постраничная выдача (limit/offset) работают только в `summary` с датами — в остальных режимах VK их молча игнорирует, поэтому инструмент вернёт ошибку. Там VK и так отдаёт все объекты одним ответом, так что autoPaginate безвреден в любом режиме. " +
-        "`total` в ответе — сумма по объектам ЭТОЙ страницы (при фильтре по ids — по этим объектам), а не по всему кабинету. Метрики лежат в `base` (shows, clicks, spent, ...); spent — в валюте аккаунта.",
+        "Сортировка (sortBy, например base.spent, и order) и пагинация (limit/offset) доступны только в `summary` с датами. В v2 autoPaginate делает один запрос и не гарантирует охват всего кабинета. " +
+        "`total` не является подтверждённым итогом кабинета: для v3 трактуйте его только как итог страницы. При autoPaginate v3 верхний total удаляется. `_report` описывает период, атрибуцию и область итога. " +
+        "Метрики и денежные строки возвращаются без пересчёта; валюту проверяйте через get_balance, не предполагайте RUB. Отсутствующие метрики, объекты и дни неизвестны, а не равны нулю. VK-конверсии не означают первые оплаченные аренды.",
       inputSchema: {
         entity: z.enum(ENTITIES).optional().describe("Тип объектов для отчёта. По умолчанию banners."),
         period: z
@@ -24,15 +25,17 @@ export function registerStatisticsTools(server: McpServer, client: VkAdsClient):
           .optional()
           .describe("Группировка: summary (итог по объекту, по умолчанию) либо day для динамики по дням."),
         ids: z
-          .array(z.number().int())
+          .array(z.number().int().positive().safe()).min(1).max(200)
           .optional()
           .describe("Ограничить отчёт этими id объектов (выбранного entity)."),
         dateFrom: isoDate().optional().describe("Дата начала, YYYY-MM-DD (обязательна для day; для summary без дат — итог за всё время)."),
         dateTo: isoDate().optional().describe("Дата окончания, YYYY-MM-DD (обязательна для day)."),
         metrics: z
-          .array(z.string())
+          .array(z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/).max(100)).min(1).max(32)
           .optional()
           .describe("Группы метрик в отчёте, например base, events, video. По умолчанию — набор API."),
+        attribution: z.enum(["conversion", "impression"]).optional()
+          .describe("В v3: conversion (по умолчанию) или impression. В v2 day явно поддерживается только impression; без параметра — настройка API. Без дат атрибуция не поддерживается."),
         sortBy: z
           .string()
           .optional()
@@ -40,21 +43,33 @@ export function registerStatisticsTools(server: McpServer, client: VkAdsClient):
         order: z.enum(["asc", "desc"]).optional().describe("Направление сортировки для sortBy. По умолчанию desc."),
         limit: z.number().int().min(1).max(250).optional().describe("Сколько объектов на страницу (не больше 250)."),
         offset: z.number().int().min(0).optional().describe("Смещение постраничной выдачи (сколько объектов пропустить)."),
-        autoPaginate: z.boolean().optional().describe("Забрать все страницы, идя по offset/count (в day и summary без дат ответ и так полный)."),
+        autoPaginate: z.boolean().optional().describe("Пройти страницы v3 от offset, до 1000 объектов; проверяйте _truncated. В v2 — один запрос."),
       },
     },
-    async ({ entity, period, ids, dateFrom, dateTo, metrics, sortBy, order, limit, offset, autoPaginate }) => {
+    async ({ entity, period, ids, dateFrom, dateTo, metrics, attribution, sortBy, order, limit, offset, autoPaginate }) => {
       try {
         const ent = entity ?? "banners";
         const grp = period ?? "summary";
         if (Boolean(dateFrom) !== Boolean(dateTo) || (grp === "day" && !dateFrom)) {
           return fail(`Для группировки "${grp}" нужны и dateFrom, и dateTo (YYYY-MM-DD).`);
         }
-        // Checked live: v3 has only day.json, and it returns one period total per object
-        // (no daily rows) with sort/paging — that IS the summary. Daily rows live in v2
-        // day.json, all-time totals in v2 summary.json; both ignore sort/paging silently.
-        // v3 summary/week/month and v2 week/month are 404.
+        if (dateFrom && dateTo && (dateFrom > dateTo ||
+            ![dateFrom, dateTo].every(date => {
+              const parsed = new Date(`${date}T00:00:00Z`);
+              return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+            }))) {
+          return fail("Нужен существующий диапазон дат: dateFrom <= dateTo.");
+        }
+        // Preserve the fork's routing; docs distinguish v3 dated aggregates from
+        // v2 daily rows / lifetime totals. See docs/API-CONTRACT.md for evidence gaps.
         const paged = grp === "summary" && Boolean(dateFrom);
+        if (attribution && (!dateFrom || (!paged && attribution !== "impression"))) {
+          return fail("attribution поддерживается в summary с датами; в day допустим только impression. Без дат параметр игнорируется API и запрещён инструментом.");
+        }
+        if (!paged && metrics?.some(metric => metric.includes("."))) {
+          return fail("v2 принимает группы metrics (например base), а не отдельные поля base.spent.");
+        }
+        if (order && !sortBy) return fail("order требует sortBy.");
         if (!paged && (sortBy || order || limit !== undefined || offset !== undefined)) {
           return fail(
             "sortBy/order/limit/offset работают только в группировке summary с dateFrom/dateTo — " +
@@ -68,19 +83,22 @@ export function registerStatisticsTools(server: McpServer, client: VkAdsClient):
           id: csv(ids),
           date_from: dateFrom,
           date_to: dateTo,
-          metrics: csv(metrics),
+          [paged ? "fields" : "metrics"]: csv(metrics),
+          attribution: paged ? (attribution ?? "conversion") : attribution,
           sort_by: sortBy,
-          d: order, // VK direction param (asc|desc); passing sort_by selects v3 sorting
+          d: sortBy ? (order ?? "desc") : undefined,
           limit,
           offset,
         });
-        // The v2 endpoints aren't paged — one response already holds every object — so
-        // autoPaginate there is a plain get, not an error: callers that always pass it
-        // (daily series over every plan) worked before 1.6.0 and must keep working.
+        // v2 has no pagination. Do not infer account-wide completeness from that.
         const pageAll = autoPaginate && paged;
         const result = pageAll ? await client.getAll(path, query) : await client.get(path, query);
+        if (!result || typeof result !== "object" || !Array.isArray((result as { items?: unknown }).items)) {
+          return fail("Некорректный ответ статистики: отсутствует массив items; данные неизвестны, а не равны нулю.");
+        }
+        const report = { ...result } as Record<string, unknown>;
         // getAll keeps the last page's `total`, which covers that page only — misleading.
-        if (pageAll) delete (result as { total?: unknown }).total;
+        if (pageAll) delete report.total;
         // fail-loud: явный фильтр по ids, но 0 объектов — почти всегда неверный id/период.
         // Пустой ответ провоцирует модель снять фильтр; явная ошибка заставляет его починить.
         const items = (result as { items?: unknown[] } | undefined)?.items;
@@ -90,7 +108,26 @@ export function registerStatisticsTools(server: McpServer, client: VkAdsClient):
               "Проверить id и диапазон дат — снимать фильтр вслепую не нужно.",
           );
         }
-        return ok(result);
+        if (ids?.length && items?.some(item => !item || typeof item !== "object" ||
+            !ids.includes((item as { id: number }).id))) {
+          return fail("API вернул объекты вне ids или без id. Фильтр не подтверждён; не используйте результат и не расширяйте выборку.");
+        }
+        report._report = {
+          endpoint: path,
+          entity: ent,
+          period: grp,
+          date_from: dateFrom ?? null,
+          date_to: dateTo ?? null,
+          date_to_inclusive: dateTo ? true : null,
+          attribution: paged ? (attribution ?? "conversion") : (attribution ?? (dateFrom ? "api_default" : "not_applicable")),
+          total_scope: pageAll ? "omitted_merged_pages" : (paged ? "page_only" : "returned_objects_only"),
+          account_total_verified: false,
+          start_offset: paged ? (offset ?? 0) : null,
+          currency: null,
+          currency_source: "get_balance",
+          missing_data: "unknown_not_zero",
+        };
+        return ok(report);
       } catch (e) {
         return fail(e);
       }

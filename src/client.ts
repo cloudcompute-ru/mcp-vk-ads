@@ -12,9 +12,9 @@ export interface RequestOptions {
   body?: unknown;
 }
 
-/** A VK Ads list response: a page of `items` plus the total `count`. */
+/** A VK Ads list response: a page of `items` plus an optional provider `count`. */
 export interface ListPage<T = unknown> {
-  count: number;
+  count?: number;
   items: T[];
 }
 
@@ -224,7 +224,7 @@ export class VkAdsClient {
    * Pages at MAX_PAGE_LIMIT regardless of a caller `limit` (which would otherwise
    * shrink capacity to limit×maxPages) → deterministic MAX_PAGE_LIMIT × maxPages.
    * Carries through the last page's `total` (statistics: it sums that page only,
-   * checked live — callers that page through statistics drop it). If the maxPages cap is hit with more remaining, flags `_truncated`
+   * inherited behavior — callers that page through statistics drop it). If the maxPages cap is hit with more remaining, flags `_truncated`
    * so the cutoff is explicit, not a silent items.length < count.
    *
    * `maxItems` caps the total returned objects (default {@link MAX_AUTO_ITEMS}) to keep
@@ -240,38 +240,59 @@ export class VkAdsClient {
     const limit = MAX_PAGE_LIMIT;
     let offset = Number(query.offset ?? 0);
     const items: T[] = [];
-    let count = 0;
+    const seenIds = new Set<string>();
+    let count: number | undefined;
     let total: unknown;
     let truncated = false;
 
     for (let page = 0; page < maxPages; page++) {
       const data = await this.get<ListPage<T> & { total?: unknown }>(path, { ...query, limit, offset });
-      const batch = data.items ?? [];
+      if (!data || !Array.isArray(data.items)) {
+        throw new Error("Некорректный ответ списка: отсутствует массив items (данные неизвестны, а не равны нулю).");
+      }
+      const batch = data.items;
+      for (const item of batch) {
+        const id = item && typeof item === "object" ? (item as { id?: unknown }).id : undefined;
+        if (typeof id === "number" || typeof id === "string") {
+          const key = String(id);
+          if (seenIds.has(key)) {
+            throw new Error("Повторяющийся id при пагинации: API мог проигнорировать offset или выборка изменилась. Не суммируйте такой отчёт; сузьте фильтр.");
+          }
+          seenIds.add(key);
+        }
+      }
       items.push(...batch);
-      count = typeof data.count === "number" ? data.count : items.length;
-      if (data.total !== undefined) total = data.total;
+      count = typeof data.count === "number" && Number.isSafeInteger(data.count) && data.count >= 0
+        ? data.count : undefined;
+      // Never carry a previous page's total when the final page omits it.
+      total = data.total;
       offset += batch.length;
       if (items.length >= maxItems) {
         truncated = true; // response-size cap: keep the payload token-bounded
         break;
       }
-      if (batch.length === 0 || batch.length < limit || offset >= count) break;
+      if (batch.length < limit) {
+        // A short/empty page with an advertised remainder is incomplete, not zero.
+        truncated = count !== undefined && offset < count;
+        break;
+      }
+      // Do not stop on count alone: endpoints may report the current page's count.
+      // Without count, a full page is also not evidence that all items were fetched.
       if (page === maxPages - 1) truncated = true; // more remains but the page cap stopped us
     }
 
     // Trim any overshoot from the last batch so we return at most `maxItems`.
     if (items.length > maxItems) items.length = maxItems;
 
-    const result: ListPage<T> & { total?: unknown; _truncated?: boolean; _truncatedNote?: string } = {
-      count,
-      items,
-    };
+    const result: ListPage<T> & { total?: unknown; _truncated?: boolean; _truncatedNote?: string } = { items };
+    if (count !== undefined) result.count = count;
     if (total !== undefined) result.total = total;
     if (truncated) {
       result._truncated = true;
       result._truncatedNote =
-        `Усечено: возвращены первые ${items.length} объектов из ${count} ` +
-        `(лимит страниц и размера ответа). Остальные — с фильтром по ids или более узким периодом.`;
+        `Неполный ответ: возвращено ${items.length} объектов от offset=${Number(query.offset ?? 0)}; ` +
+        `count API: ${count ?? "неизвестно"} (его смысл зависит от endpoint). ` +
+        `(Лимит страниц/размера ответа или короткая страница при ожидаемом остатке). Уточните фильтр или продолжите с offset.`;
     }
     return result;
   }

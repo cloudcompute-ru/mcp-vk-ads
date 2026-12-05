@@ -29,10 +29,11 @@ export function registerAdGroupTools(server: McpServer, client: VkAdsClient, rea
       title: "Список групп объявлений",
       annotations: READ_ONLY,
       description:
-        "Возвращает список групп объявлений с необязательной фильтрацией по id, родительской кампании и статусу. Денежные поля — в валюте аккаунта; в `targetings` лежит структура таргетинга по гео, демографии и интересам.",
+        "Возвращает список групп объявлений с необязательной фильтрацией по id, родительской кампании и статусу. Денежные поля — в валюте аккаунта; в `targetings` лежит структура таргетинга по гео, демографии и интересам. " +
+        "adPlanIds — ID кампаний ad_plans, не групп. При таком фильтре ad_plan_id запрашивается и проверяется в каждой строке; неподтверждённый родитель вызывает ошибку без расширения выборки. Поддержка фильтра и полнота требуют сверки с кабинетом.",
       inputSchema: {
-        ids: z.array(z.number().int()).optional().describe("Фильтр по id групп объявлений."),
-        adPlanIds: z.array(z.number().int()).optional().describe("Фильтр по id родительских кампаний."),
+        ids: z.array(z.number().int().positive().safe()).min(1).max(200).optional().describe("Фильтр по id групп объявлений."),
+        adPlanIds: z.array(z.number().int().positive().safe()).min(1).max(200).optional().describe("Фильтр по id родительских кампаний ad_plans."),
         statuses: z
           .array(z.enum(["active", "blocked", "deleted"]))
           .optional()
@@ -51,8 +52,10 @@ export function registerAdGroupTools(server: McpServer, client: VkAdsClient, rea
     },
     async ({ ids, adPlanIds, statuses, fields, limit, offset, autoPaginate }) => {
       try {
+        const selectedFields = fields?.length ? [...fields] : [...DEFAULT_FIELDS];
+        if (adPlanIds?.length && !selectedFields.includes("ad_plan_id")) selectedFields.push("ad_plan_id");
         const query = compact({
-          fields: (fields?.length ? fields : DEFAULT_FIELDS).join(","),
+          fields: selectedFields.join(","),
           _id__in: csv(ids),
           _ad_plan_id__in: csv(adPlanIds),
           _status__in: csv(statuses),
@@ -62,6 +65,12 @@ export function registerAdGroupTools(server: McpServer, client: VkAdsClient, rea
         const result = autoPaginate
           ? await client.getAll("v2/ad_groups.json", query)
           : await client.get("v2/ad_groups.json", query);
+        if (adPlanIds?.length) {
+          const items = (result as { items?: { ad_plan_id?: number }[] } | null)?.items;
+          if (!Array.isArray(items) || items.some(item => !item || !adPlanIds.includes(item.ad_plan_id as number))) {
+            return fail("API не подтвердил фильтр adPlanIds через ad_plan_id. Не используйте этот ответ как статистику кампании и не снимайте фильтр; нужна сверка контракта кабинета.");
+          }
+        }
         return ok(result);
       } catch (e) {
         return fail(e);
