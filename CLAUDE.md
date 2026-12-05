@@ -70,6 +70,8 @@ More detail in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Tool list: [docs/TOOL
 - **Runtime guidance for the consuming model goes in the tool `description`,** not in this
   file — the external agent never reads CLAUDE.md. API gotchas belong in the tool's description.
 
+Audience reads (`src/tools/audiences.ts`) use `getBounded` (1 MiB) and 100-row pages; unpaged upstream endpoints use explicit local slices. See `docs/AUDIENCE-READS.md` before changing those limits or interpreting identifiers.
+
 ## Adding a tool
 
 Before changing the tool registry, read [the MCP capability documentation contract](docs/CAPABILITY-DOCUMENTATION.md). Every registered tool must have exactly one task-oriented page in `docs/capabilities/`; update that page, the index, and the coverage test in the same change.

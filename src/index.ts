@@ -24,6 +24,7 @@ import { registerAdGroupTools } from "./tools/adGroups.js";
 import { registerBannerTools } from "./tools/banners.js";
 import { registerMediaTools } from "./tools/media.js";
 import { registerStatisticsTools } from "./tools/statistics.js";
+import { registerAudienceTools } from "./tools/audiences.js";
 import { registerRawTool } from "./tools/raw.js";
 
 /**
@@ -144,6 +145,7 @@ async function main(): Promise<void> {
   registerAdGroupTools(server, client, managed);
   registerBannerTools(server, client, managed);
   registerStatisticsTools(server, client);
+  registerAudienceTools(server, client);
   if (!managed) {
     registerAuthTools(server, client, tokens);
     registerMediaTools(server, client);

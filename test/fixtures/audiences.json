@@ -1,0 +1,9 @@
+{
+  "lists": {"items": [{"id": 11, "name": "GPU terms", "status": "ready", "phrases_cnt": 2, "stop_phrases_cnt": 1, "errors_cnt": 0}, {"id": 12, "name": "Pending", "status": "processing", "errors_cnt": null}, {"id": 13, "status": "future_status"}]},
+  "phrases": {"errors_cnt": 1, "items": [{"phrase": "аренда gpu", "stop_phrases": ["бесплатно"], "expires": 7200, "fading": "inverse", "price_coeff": 1}, {"phrase": "GPU server", "stop_phrases": []}, {"phrase": "CUDA cloud", "stop_phrases": null, "expires": null}]},
+  "errors": {"items": [{"line_number": 5, "source_line": ",", "message": "phrase is empty", "code": 1002}, {"line_number": 8, "source_line": "test,1d2h3", "message": "expires bad format", "code": 1006}]},
+  "segments": {"items": [{"id": 21, "name": "GPU audience", "pass_condition": 1, "relations_count": 2}, {"id": 22, "name": "Nested"}], "count": 3, "limit": 2, "offset": 0},
+  "relations": {"items": [{"id": 31, "object_type": "remarketing_search_phrases", "object_id": 11, "params": {"type": "positive", "source_id": 11}}, {"id": 32, "object_type": "segment", "object_id": 22, "params": {"type": "negative"}}, {"id": 33, "object_type": "future_source", "object_id": 99}]},
+  "groups": {"count": 7, "items": [{"id": 41, "ad_plan_id": 51, "targetings": {"segments": [21], "geo": {"regions": [188]}, "age": {"age_list": [25,26]}}}, {"id": 42, "ad_plan_id": 52, "targetings": {"segments": [22]}}, {"id": 43, "targetings": {"segments": [-21]}}, {"id": 44, "targetings": {}}, {"id": 45, "targetings": {"segments": "unknown"}}]},
+  "empty": {"items": []}
+}

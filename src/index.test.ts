@@ -144,3 +144,16 @@ test("auth_status reports the disconnected state without touching the network", 
     await client.close();
   }
 });
+
+test("standalone registers the six audience reads alongside existing write/login tools", async () => {
+  const client = await connectToServer();
+  try {
+    const { tools } = await client.listTools();
+    for (const name of ["list_search_phrase_lists", "get_search_phrase_list", "get_search_phrase_errors",
+      "list_audience_segments", "get_audience_segment_relations", "list_audience_ad_groups"]) {
+      assert.equal(tools.find(tool => tool.name === name)?.annotations?.readOnlyHint, true);
+    }
+    assert.ok(tools.some(tool => tool.name === "create_ad_plan"));
+    assert.ok(tools.some(tool => tool.name === "finish_login"));
+  } finally { await client.close(); }
+});
