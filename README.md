@@ -247,3 +247,7 @@ into chat or commit it.
 ### Reporting contract review
 
 The fork records reporting changes, synthetic-fixture coverage and outstanding cabinet checks in [docs/API-CONTRACT.md](docs/API-CONTRACT.md). This is not a live verification or a production rollout approval.
+
+### Keyword and audience reads
+
+Six bounded read tools cover configured phrase lists, positive/negative phrases, lookback, readiness, import errors, segment relations and direct ad-group references. They are available in standalone and managed mode. VK targets prior searches; per-phrase performance is not exposed. See [audience read contracts and limits](docs/AUDIENCE-READS.md). No live verification or app rollout is implied.

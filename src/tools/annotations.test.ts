@@ -6,6 +6,7 @@ import { registerAdGroupTools } from "./adGroups.js";
 import { registerBannerTools } from "./banners.js";
 import { registerMediaTools } from "./media.js";
 import { registerStatisticsTools } from "./statistics.js";
+import { registerAudienceTools } from "./audiences.js";
 import { registerRawTool } from "./raw.js";
 
 interface Annotations {
@@ -30,6 +31,7 @@ function collectAnnotations(): Record<string, Annotations | undefined> {
     registerBannerTools,
     registerMediaTools,
     registerStatisticsTools,
+    registerAudienceTools,
     registerRawTool,
   ];
   for (const register of registrars) register(server as any, {} as any);
@@ -51,6 +53,8 @@ test("read tools are read-only with all four hints set", () => {
   const readTools = [
     "get_user_info", "get_throttling", "get_regions",
     "list_ad_plans", "list_ad_groups", "list_banners", "get_statistics",
+    "list_search_phrase_lists", "get_search_phrase_list", "get_search_phrase_errors",
+    "list_audience_segments", "get_audience_segment_relations", "list_audience_ad_groups",
   ];
   for (const name of readTools) {
     assert.equal(ANN[name]?.readOnlyHint, true, `${name} should be readOnly`);

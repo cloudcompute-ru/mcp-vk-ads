@@ -108,9 +108,15 @@ test("managed mode exposes only named read tools and rejects an unavailable writ
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map(({ name }) => name).sort(), [
       "get_balance", "get_regions", "get_statistics", "get_throttling", "get_user_info",
-      "list_ad_groups", "list_ad_plans", "list_banners",
-    ]);
+      "get_audience_segment_relations", "get_search_phrase_errors", "get_search_phrase_list",
+      "list_ad_groups", "list_ad_plans", "list_audience_ad_groups", "list_audience_segments", "list_banners", "list_search_phrase_lists",
+    ].sort());
     assert.ok(tools.every(({ annotations }) => annotations?.readOnlyHint === true));
+    for (const tool of ["get_search_phrase_list", "get_search_phrase_errors", "get_audience_segment_relations", "list_audience_ad_groups"]) {
+      // Invalid identifiers must fail before any HTTP; token is a fixture, never live.
+      const invalid = await client.callTool({ name: tool, arguments: {} });
+      assert.equal(invalid.isError, true);
+    }
     const result = await client.callTool({ name: "create_ad_plan", arguments: {} });
     assert.equal(result.isError, true);
   } finally {

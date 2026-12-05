@@ -10,7 +10,10 @@ export type QueryValue = string | number | boolean | undefined;
 export interface RequestOptions {
   query?: Record<string, QueryValue>;
   body?: unknown;
+  maxResponseBytes?: number;
 }
+
+export class ResponseSizeError extends Error {}
 
 /** A VK Ads list response: a page of `items` plus an optional provider `count`. */
 export interface ListPage<T = unknown> {
@@ -78,12 +81,33 @@ export class VkAdsClient {
     url: string,
     init: RequestInit,
     label: string,
+    maxResponseBytes?: number,
   ): Promise<{ res: Response; text: string }> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
       const res = await fetch(url, { ...init, signal: controller.signal });
-      const text = await res.text();
+      let text: string;
+      if (maxResponseBytes === undefined) {
+        text = await res.text();
+      } else {
+        const reader = res.body?.getReader();
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        try {
+          if (reader) for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            size += value.byteLength;
+            if (size > maxResponseBytes) {
+              await reader.cancel().catch(() => {});
+              throw new ResponseSizeError("Ответ VK превышает безопасный размер. Сузьте выборку; частичные данные не возвращаются.");
+            }
+            chunks.push(value);
+          }
+        } finally { reader?.releaseLock(); }
+        text = Buffer.concat(chunks).toString("utf8");
+      }
       return { res, text };
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
@@ -145,12 +169,13 @@ export class VkAdsClient {
             body: hasBody ? (isForm ? (opts.body as FormData) : JSON.stringify(opts.body)) : undefined,
           },
           path,
+          opts.maxResponseBytes,
         ));
       } catch (err) {
         // "Not connected" is raised while building the auth header, inside this try —
         // but it is not transport trouble: retrying burns the full backoff (seconds)
         // before the user sees the one message that would actually help them.
-        if (err instanceof AuthRequiredError) throw err;
+        if (err instanceof AuthRequiredError || err instanceof ResponseSizeError) throw err;
         // Network error / timeout: retry only idempotent (GET) requests; a non-GET
         // may have already reached the backend, so replaying it is unsafe.
         if (idempotent && attempt < this.maxRetries) {
@@ -207,6 +232,11 @@ export class VkAdsClient {
 
   async get<T = unknown>(path: string, query?: Record<string, QueryValue>): Promise<T> {
     return this.request<T>("GET", path, { query });
+  }
+
+  /** Audience endpoints may return unpaged files; bound decoded bytes before JSON parsing. */
+  async getBounded<T = unknown>(path: string, query?: Record<string, QueryValue>): Promise<T> {
+    return this.request<T>("GET", path, { query, maxResponseBytes: 1024 * 1024 });
   }
 
   async post<T = unknown>(path: string, body?: unknown, query?: Record<string, QueryValue>): Promise<T> {

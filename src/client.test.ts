@@ -544,3 +544,33 @@ test("getAll() fails on repeated IDs instead of counting an ignored offset twice
     assert.equal(mock.calls.length, 2);
   } finally { mock.restore(); }
 });
+
+test("getBounded() cancels an oversized streaming response without retrying", async () => {
+  let requests = 0;
+  let cancelled = false;
+  const mock = mockFetch(() => {
+    requests++;
+    return new Response(new ReadableStream({
+      pull(controller) { controller.enqueue(new Uint8Array(256 * 1024)); },
+      cancel() { cancelled = true; },
+    }));
+  });
+  try {
+    await assert.rejects(makeClient({ maxRetries: 3 }).getBounded("v3/search_phrases.json"), /размер/);
+    assert.equal(requests, 1);
+    assert.equal(cancelled, true);
+  } finally { mock.restore(); }
+});
+
+test("getBounded() parses UTF-8 split across chunks", async () => {
+  const bytes = new TextEncoder().encode(JSON.stringify({ phrase: "аренда GPU" }));
+  const mock = mockFetch(() => new Response(new ReadableStream({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(new Uint8Array([byte]));
+      controller.close();
+    },
+  })));
+  try {
+    assert.deepEqual(await makeClient().getBounded("v3/search_phrases/11.json"), { phrase: "аренда GPU" });
+  } finally { mock.restore(); }
+});
