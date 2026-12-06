@@ -110,6 +110,7 @@ test("managed mode exposes only named read tools and rejects an unavailable writ
       "get_balance", "get_regions", "get_statistics", "get_throttling", "get_user_info",
       "get_audience_segment_relations", "get_search_phrase_errors", "get_search_phrase_list",
       "list_ad_groups", "list_ad_plans", "list_audience_ad_groups", "list_audience_segments", "list_banners", "list_search_phrase_lists",
+      "list_ad_packages", "list_banner_patterns", "list_banner_fields", "list_campaign_goals", "get_campaign_url",
     ].sort());
     assert.ok(tools.every(({ annotations }) => annotations?.readOnlyHint === true));
     for (const tool of ["get_search_phrase_list", "get_search_phrase_errors", "get_audience_segment_relations", "list_audience_ad_groups"]) {

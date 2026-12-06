@@ -1,0 +1,10 @@
+{
+  "name": "cloudcompute/vk-ads-mcp",
+  "description": "Prebuilt private VK Ads reporting runtime for Composer applications",
+  "type": "library",
+  "license": "MIT",
+  "require": { "composer-runtime-api": "^2.1" },
+  "archive": { "exclude": ["/node_modules", "/dist", "/coverage", "/.git", "/.env", "/.env.*"] },
+  "support": { "source": "https://github.com/cloudcompute-ru/mcp-vk-ads" },
+  "extra": { "vk-ads": { "node": ">=20", "protocol_version": 1 } }
+}

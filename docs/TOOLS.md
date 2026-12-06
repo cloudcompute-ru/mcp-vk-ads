@@ -77,3 +77,13 @@
 | `list_audience_ad_groups` | Группы с сегментами аудитории |
 
 Все шесть инструментов доступны в managed read-only режиме. [Контракт, ограничения, ID и открытая проверка](./AUDIENCE-READS.md).
+
+## Campaign discovery (read-only)
+
+- `list_ad_packages` → `GET v2/packages.json`. Пакеты, цели, доступность, тип оплачиваемого события и options. ID пакета отличается от ID шаблона.
+- `list_banner_patterns` → `GET v2/banner_patterns.json`. Шаблоны с обязательными ролями текста, изображений и URL. ID шаблона нельзя приравнивать к banner_format_id пакета.
+- `list_banner_fields` → `GET v2/banner_fields.json`. Роли полей, размеры изображений, длины текстов и допустимые CTA без придуманных значений.
+- `list_campaign_goals` → `GET v2/goals.json`. Группы целей и исходные counter_id/goal. Цель конверсии не является универсальным требованием к трафиковой кампании.
+- `get_campaign_url` → `GET v2/urls/{urlId}.json`. URL, его типы и обнаруженные счётчики. ID URL отличается от ID счётчика.
+
+All calls are typed and bounded to 1 MiB / 100 returned rows. Packages and goal dictionaries are sliced locally, without claiming account completeness. Current cabinet compatibility is unverified. See [discovery contract](DISCOVERY.md).
