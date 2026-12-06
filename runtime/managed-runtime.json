@@ -1,0 +1,42 @@
+{
+  "format_version": 1,
+  "protocol_version": 1,
+  "node_min_version": "20.0.0",
+  "source_sha256": "14a05291be193aab43fbb55dd48512813289b2a255ee279605fb681766e2b376",
+  "files": {
+    "managed-stdio.mjs": "848bdfce5f4a38e7ffdc80576cdce709618b086695906de3392c98f410db3948",
+    "THIRD_PARTY_LICENSES.txt": "2dcc828abf06b48ca4af100bec141a5b7c31c91f0d009ad35a0e407ee2afa402"
+  },
+  "dependencies": [
+    {
+      "name": "ajv",
+      "version": "8.20.0",
+      "license": "MIT"
+    },
+    {
+      "name": "ajv-formats",
+      "version": "3.0.1",
+      "license": "MIT"
+    },
+    {
+      "name": "fast-deep-equal",
+      "version": "3.1.3",
+      "license": "MIT"
+    },
+    {
+      "name": "fast-uri",
+      "version": "3.1.2",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "name": "json-schema-traverse",
+      "version": "1.0.0",
+      "license": "MIT"
+    },
+    {
+      "name": "zod",
+      "version": "3.25.76",
+      "license": "MIT"
+    }
+  ]
+}

@@ -62,3 +62,13 @@
 - [Контракт документации MCP-возможностей](../CAPABILITY-DOCUMENTATION.md)
 - [Технический справочник инструментов](../TOOLS.md)
 - [Репозиторий на GitHub](https://github.com/askads/mcp-vk-ads)
+
+- [Подобрать пакет рекламы](./list-ad-packages.md) — `list_ad_packages`
+
+- [Подобрать структуру объявления](./list-banner-patterns.md) — `list_banner_patterns`
+
+- [Проверить требования к креативу](./list-banner-fields.md) — `list_banner_fields`
+
+- [Найти цели оптимизации](./list-campaign-goals.md) — `list_campaign_goals`
+
+- [Проверить ссылку объявления](./get-campaign-url.md) — `get_campaign_url`

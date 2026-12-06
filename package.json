@@ -1,7 +1,7 @@
 {
   "name": "mcp-vk-ads",
   "version": "1.8.4",
-  "description": "MCP server for the VK Ads (VK Реклама) API — manage ad plans, ad groups, banners and pull statistics from AI agents.",
+  "description": "MCP server for the VK Ads (VK \u0420\u0435\u043a\u043b\u0430\u043c\u0430) API \u2014 manage ad plans, ad groups, banners and pull statistics from AI agents.",
   "mcpName": "io.github.askads/mcp-vk-ads",
   "type": "module",
   "bin": {
@@ -26,7 +26,11 @@
     "test:dist": "npm run build && node --test test/dist-smoke.test.js",
     "prepare": "npm run build",
     "prepublishOnly": "npm run typecheck && npm test",
-    "version": "npm shrinkwrap && git add npm-shrinkwrap.json"
+    "version": "npm shrinkwrap && git add npm-shrinkwrap.json",
+    "build:composer": "node scripts/build-composer-runtime.mjs",
+    "check:composer": "node scripts/build-composer-runtime.mjs --check",
+    "test:composer": "node --test test/composer.test.js",
+    "test:composer-install": "node --test test/composer-install.test.js"
   },
   "keywords": [
     "mcp",
@@ -51,6 +55,7 @@
   },
   "devDependencies": {
     "@types/node": "^25.9.3",
+    "esbuild": "0.28.2",
     "tsx": "^4.22.4",
     "typescript": "^5.7.0"
   }
