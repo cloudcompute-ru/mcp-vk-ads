@@ -42,6 +42,14 @@ const groupRow = z.object({ id: id(), ad_plan_id: id().optional(), name: text().
   targetings: z.record(z.unknown()).nullable().optional() });
 
 function parsePage<T extends z.ZodTypeAny>(body: unknown, row: T) {
+  if (body && typeof body === "object" && !Array.isArray(body)) {
+    const record = body as { items?: unknown; count?: unknown };
+    // An empty phrase-list read is `{items: null}`, not `{items: []}`. A positive
+    // count with a null page is still unknown, not an empty account.
+    if (record.items === null && (record.count === undefined || record.count === 0)) {
+      body = { ...record, items: [] };
+    }
+  }
   return z.object({ items: z.array(row), count: count().optional(), errors_cnt: count().nullable().optional() }).parse(body);
 }
 function localPage<T>(page: { items: T[]; count?: number; errors_cnt?: number | null }, limit: number, offset: number) {

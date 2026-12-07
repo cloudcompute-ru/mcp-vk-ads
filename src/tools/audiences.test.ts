@@ -37,6 +37,20 @@ test("phrase-list metadata preserves readiness/unknowns; local pagination never 
   assert.equal("errors_cnt" in next.data.items[0], false);
 });
 
+test("a null items envelope is an empty phrase-list page", async () => {
+  const empty = await run("list_search_phrase_lists", { limit: 5, offset: 0 }, { items: null });
+  assert.notEqual(empty.result.isError, true);
+  assert.deepEqual(empty.data.items, []);
+  assert.equal(empty.data._page.returned, 0);
+  assert.equal(empty.data._page.response_items_count, 0);
+  assert.equal(empty.data._page.upstream_count, null);
+  const counted = await run("list_search_phrase_lists", { limit: 5, offset: 0 }, { items: null, count: 0 });
+  assert.deepEqual(counted.data.items, []);
+  assert.equal(counted.data._page.upstream_count, 0);
+  const unknown = await run("list_search_phrase_lists", { limit: 5, offset: 0 }, { items: null, count: 5 });
+  assert.equal(unknown.result.isError, true);
+});
+
 test("selected phrase-list IDs use ids and reject ignored filters", async () => {
   const good = await run("list_search_phrase_lists", { phraseListIds: [11] }, { items: [fixtures.lists.items[0]] });
   assert.equal(good.requests[0].searchParams.get("ids"), "11");
