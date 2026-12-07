@@ -2,9 +2,9 @@
   "format_version": 1,
   "protocol_version": 1,
   "node_min_version": "20.0.0",
-  "source_sha256": "14a05291be193aab43fbb55dd48512813289b2a255ee279605fb681766e2b376",
+  "source_sha256": "5b63a66443eb829d4b2532f406cda05047d8c61c5450a6609597dd00354fda8f",
   "files": {
-    "managed-stdio.mjs": "848bdfce5f4a38e7ffdc80576cdce709618b086695906de3392c98f410db3948",
+    "managed-stdio.mjs": "fa42c4a55a520ad90f3ac3e0c3a1dd36712341369ce56fefc9c019538f06f85f",
     "THIRD_PARTY_LICENSES.txt": "2dcc828abf06b48ca4af100bec141a5b7c31c91f0d009ad35a0e407ee2afa402"
   },
   "dependencies": [

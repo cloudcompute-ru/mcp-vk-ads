@@ -297,6 +297,15 @@ export class VkAdsClient {
       // Never carry a previous page's total when the final page omits it.
       total = data.total;
       offset += batch.length;
+      if (batch.length > limit) {
+        // Regions and similar dictionaries ignore limit/offset and return every row
+        // at once. Another request repeats those ids and aborts the read.
+        if (count === undefined || offset !== count) {
+          throw new Error("VK вернул больше объектов, чем limit, и не подтвердил полноту выборки. Пагинация не продолжается.");
+        }
+        if (items.length >= maxItems) truncated = true;
+        break;
+      }
       if (items.length >= maxItems) {
         truncated = true; // response-size cap: keep the payload token-bounded
         break;

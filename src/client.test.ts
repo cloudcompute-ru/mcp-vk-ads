@@ -545,6 +545,33 @@ test("getAll() fails on repeated IDs instead of counting an ignored offset twice
   } finally { mock.restore(); }
 });
 
+test("getAll() keeps one unpaged dictionary when it is larger than the page limit", async () => {
+  const items = Array.from({ length: MAX_PAGE_LIMIT + 1 }, (_, id) => ({ id: id + 1 }));
+  const mock = mockFetch(() => new Response(JSON.stringify({
+    items, count: items.length, limit: items.length,
+  })));
+  try {
+    const result = await makeClient().getAll("v2/regions.json", { fields: "id,name,type" }, 100, Number.POSITIVE_INFINITY);
+    assert.equal(mock.calls.length, 1);
+    assert.equal(result.items.length, items.length);
+    assert.equal(result.count, items.length);
+    assert.equal(result._truncated, undefined);
+    assert.equal(new URL(mock.calls[0].url).searchParams.get("limit"), String(MAX_PAGE_LIMIT));
+    assert.equal(new URL(mock.calls[0].url).searchParams.get("offset"), "0");
+  } finally { mock.restore(); }
+});
+
+test("getAll() does not continue after an oversized page that is not the whole collection", async () => {
+  const mock = mockFetch(() => new Response(JSON.stringify({
+    items: Array.from({ length: MAX_PAGE_LIMIT + 1 }, (_, id) => ({ id })),
+    count: 10000,
+  })));
+  try {
+    await assert.rejects(makeClient().getAll("v2/regions.json"), /limit/);
+    assert.equal(mock.calls.length, 1);
+  } finally { mock.restore(); }
+});
+
 test("getBounded() cancels an oversized streaming response without retrying", async () => {
   let requests = 0;
   let cancelled = false;
